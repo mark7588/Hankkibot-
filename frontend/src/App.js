@@ -1,5 +1,6 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { Send, CornerDownLeft, Bot, User, Loader2 } from 'lucide-react';
+import RecipeRating from './components/RecipeRating';
 
 // Mock function to simulate processing markdown (bold, lists, etc.)
 // In a real app, you'd use a library like 'marked' or 'react-markdown'
@@ -26,6 +27,32 @@ const App = () => {
     const [isLoading, setIsLoading] = useState(false);
     const messagesEndRef = useRef(null);
     const inputRef = useRef(null);
+
+    // Function to extract recipe names from text
+    const extractRecipeName = (text) => {
+        // Common Korean recipe names to look for (ordered by specificity)
+        const recipeNames = [
+            'kimchi jjigae', 'kimchi fried rice', 'doenjang jjigae', 'budae jjigae', 'sundubu jjigae',
+            'haemul pajeon', 'samgyeopsal', 'tteokbokki', 'bulgogi', 'bibimbap', 'japchae', 
+            'galbi', 'mandu', 'naengmyeon', 'kalguksu', 'samgyetang', 'bossam', 'pajeon', 
+            'hotteok', 'bingsu', 'kimchi'
+        ];
+        
+        const lowerText = text.toLowerCase();
+        console.log('Extracting recipe from text:', lowerText); // Debug log
+        
+        for (const recipe of recipeNames) {
+            if (lowerText.includes(recipe)) {
+                const recipeName = recipe.split(' ').map(word => 
+                    word.charAt(0).toUpperCase() + word.slice(1)
+                ).join(' ');
+                console.log('Found recipe:', recipeName); // Debug log
+                return recipeName;
+            }
+        }
+        console.log('No recipe found'); // Debug log
+        return null;
+    };
 
     const scrollToBottom = () => {
         messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
@@ -175,6 +202,27 @@ const App = () => {
                                 <div className="prose prose-sm max-w-none">
                                     {msg.text ? <SimpleMarkdown text={msg.text} /> : <div className="flex items-center justify-center p-1"><Loader2 className="animate-spin" size={20} /></div>}
                                 </div>
+                                {/* Show rating component for bot messages that mention recipes */}
+                                {msg.sender === 'bot' && msg.text && !msg.isError && (
+                                    (() => {
+                                        const recipeName = extractRecipeName(msg.text);
+                                        console.log('Checking for recipe in message:', msg.text.substring(0, 100) + '...');
+                                        console.log('Extracted recipe name:', recipeName);
+                                        
+                                        // For testing: always show rating component for bot messages
+                                        const testRecipeName = recipeName || 'Bulgogi';
+                                        console.log('Using recipe name:', testRecipeName);
+                                        
+                                        return (
+                                            <RecipeRating 
+                                                recipeName={testRecipeName}
+                                                onRatingUpdate={(data) => {
+                                                    console.log('Rating updated:', data);
+                                                }}
+                                            />
+                                        );
+                                    })()
+                                )}
                             </div>
                             {msg.sender === 'user' && (
                                  <div className="flex-shrink-0 w-8 h-8 rounded-full bg-gray-700 flex items-center justify-center text-white">

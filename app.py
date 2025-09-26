@@ -7,6 +7,7 @@ from langchain.prompts import PromptTemplate
 from langchain.schema.runnable import RunnablePassthrough
 from langchain.schema.output_parser import StrOutputParser
 from langchain_community.document_loaders.csv_loader import CSVLoader
+from datetime import datetime
 import json
 
 # --- CONFIGURATION ---
@@ -28,6 +29,8 @@ CORS(app)  # Enable Cross-Origin Resource Sharing
 # --- GLOBAL VARIABLES ---
 # We'll load the data and create the retriever only once when the app starts.
 retriever = None
+# Store recipe ratings and feedback
+recipe_ratings = {}
 
 def initialize_retriever():
     """
@@ -63,6 +66,23 @@ def initialize_retriever():
         # Handle error appropriately in a production environment
         retriever = None
 
+def load_ratings():
+    """Load ratings from file"""
+    global recipe_ratings
+    try:
+        with open('recipe_ratings.json', 'r') as f:
+            recipe_ratings = json.load(f)
+    except FileNotFoundError:
+        recipe_ratings = {}
+
+def save_ratings():
+    """Save ratings to file"""
+    with open('recipe_ratings.json', 'w') as f:
+        json.dump(recipe_ratings, f, indent=2)
+
+def get_recipe_key(recipe_name):
+    """Generate a consistent key for recipe identification"""
+    return recipe_name.lower().strip()
 
 # --- LANGCHAIN SETUP ---
 def create_rag_chain():
@@ -151,10 +171,146 @@ def chat():
         print(f"An error occurred in /chat: {e}")
         return jsonify({"error": "An internal server error occurred."}), 500
 
+@app.route('/rate-recipe', methods=['POST'])
+def rate_recipe():
+    """
+    Rate a recipe (1-5 stars)
+    Expected JSON: {"recipe_name": "string", "rating": 1-5, "user_id": "string"}
+    """
+    try:
+        data = request.get_json()
+        recipe_name = data.get("recipe_name")
+        rating = data.get("rating")
+        user_id = data.get("user_id", "anonymous")
+
+        if not recipe_name or not rating:
+            return jsonify({"error": "Recipe name and rating are required"}), 400
+
+        if not isinstance(rating, int) or rating < 1 or rating > 5:
+            return jsonify({"error": "Rating must be an integer between 1 and 5"}), 400
+
+        recipe_key = get_recipe_key(recipe_name)
+        
+        if recipe_key not in recipe_ratings:
+            recipe_ratings[recipe_key] = {
+                "name": recipe_name,
+                "ratings": [],
+                "feedback": [],
+                "total_ratings": 0,
+                "average_rating": 0
+            }
+
+        # Add the rating
+        recipe_ratings[recipe_key]["ratings"].append({
+            "user_id": user_id,
+            "rating": rating,
+            "timestamp": datetime.now().isoformat()
+        })
+
+        # Update statistics
+        ratings_list = [r["rating"] for r in recipe_ratings[recipe_key]["ratings"]]
+        recipe_ratings[recipe_key]["total_ratings"] = len(ratings_list)
+        recipe_ratings[recipe_key]["average_rating"] = sum(ratings_list) / len(ratings_list)
+
+        # Save to file
+        save_ratings()
+
+        return jsonify({
+            "message": "Rating submitted successfully",
+            "recipe": recipe_name,
+            "rating": rating,
+            "average_rating": round(recipe_ratings[recipe_key]["average_rating"], 2),
+            "total_ratings": recipe_ratings[recipe_key]["total_ratings"]
+        })
+
+    except Exception as e:
+        print(f"Error in /rate-recipe: {e}")
+        return jsonify({"error": "An error occurred while submitting rating"}), 500
+
+@app.route('/recipe-stats', methods=['GET'])
+def get_recipe_stats():
+    """
+    Get statistics for all recipes or a specific recipe
+    Query params: ?recipe_name=optional
+    """
+    try:
+        recipe_name = request.args.get('recipe_name')
+        
+        if recipe_name:
+            recipe_key = get_recipe_key(recipe_name)
+            if recipe_key in recipe_ratings:
+                stats = recipe_ratings[recipe_key].copy()
+                stats["average_rating"] = round(stats["average_rating"], 2)
+                return jsonify({"recipe_stats": stats})
+            else:
+                return jsonify({"message": "No ratings found for this recipe"}), 404
+        else:
+            # Return stats for all recipes
+            all_stats = {}
+            for key, data in recipe_ratings.items():
+                all_stats[key] = {
+                    "name": data["name"],
+                    "average_rating": round(data["average_rating"], 2),
+                    "total_ratings": data["total_ratings"]
+                }
+            return jsonify({"all_recipe_stats": all_stats})
+
+    except Exception as e:
+        print(f"Error in /recipe-stats: {e}")
+        return jsonify({"error": "An error occurred while fetching stats"}), 500
+
+@app.route('/recipe-feedback', methods=['POST'])
+def submit_feedback():
+    """
+    Submit text feedback about a recipe
+    Expected JSON: {"recipe_name": "string", "feedback": "string", "user_id": "string"}
+    """
+    try:
+        data = request.get_json()
+        recipe_name = data.get("recipe_name")
+        feedback = data.get("feedback")
+        user_id = data.get("user_id", "anonymous")
+
+        if not recipe_name or not feedback:
+            return jsonify({"error": "Recipe name and feedback are required"}), 400
+
+        recipe_key = get_recipe_key(recipe_name)
+        
+        if recipe_key not in recipe_ratings:
+            recipe_ratings[recipe_key] = {
+                "name": recipe_name,
+                "ratings": [],
+                "feedback": [],
+                "total_ratings": 0,
+                "average_rating": 0
+            }
+
+        # Add the feedback
+        recipe_ratings[recipe_key]["feedback"].append({
+            "user_id": user_id,
+            "feedback": feedback,
+            "timestamp": datetime.now().isoformat()
+        })
+
+        # Save to file
+        save_ratings()
+
+        return jsonify({
+            "message": "Feedback submitted successfully",
+            "recipe": recipe_name,
+            "feedback": feedback
+        })
+
+    except Exception as e:
+        print(f"Error in /recipe-feedback: {e}")
+        return jsonify({"error": "An error occurred while submitting feedback"}), 500
+
 # --- APP STARTUP ---
 if __name__ == '__main__':
     # Initialize the retriever when the Flask app starts
     initialize_retriever()
+    # Load existing ratings
+    load_ratings()
     # Run the Flask app
     # In a production environment, you would use a WSGI server like Gunicorn
     app.run(host='0.0.0.0', port=5001, debug=True)
