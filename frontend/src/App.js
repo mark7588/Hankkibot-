@@ -1,6 +1,6 @@
 import React, { useState, useRef, useEffect } from 'react';
-import { Send, CornerDownLeft, Bot, User, Loader2 } from 'lucide-react';
-import RecipeRating from './components/RecipeRating';
+import { Send, CornerDownLeft, Bot, User, Loader2, ChefHat } from 'lucide-react';
+import './App.css';
 
 // Mock function to simulate processing markdown (bold, lists, etc.)
 // In a real app, you'd use a library like 'marked' or 'react-markdown'
@@ -27,32 +27,6 @@ const App = () => {
     const [isLoading, setIsLoading] = useState(false);
     const messagesEndRef = useRef(null);
     const inputRef = useRef(null);
-
-    // Function to extract recipe names from text
-    const extractRecipeName = (text) => {
-        // Common Korean recipe names to look for (ordered by specificity)
-        const recipeNames = [
-            'kimchi jjigae', 'kimchi fried rice', 'doenjang jjigae', 'budae jjigae', 'sundubu jjigae',
-            'haemul pajeon', 'samgyeopsal', 'tteokbokki', 'bulgogi', 'bibimbap', 'japchae', 
-            'galbi', 'mandu', 'naengmyeon', 'kalguksu', 'samgyetang', 'bossam', 'pajeon', 
-            'hotteok', 'bingsu', 'kimchi'
-        ];
-        
-        const lowerText = text.toLowerCase();
-        console.log('Extracting recipe from text:', lowerText); // Debug log
-        
-        for (const recipe of recipeNames) {
-            if (lowerText.includes(recipe)) {
-                const recipeName = recipe.split(' ').map(word => 
-                    word.charAt(0).toUpperCase() + word.slice(1)
-                ).join(' ');
-                console.log('Found recipe:', recipeName); // Debug log
-                return recipeName;
-            }
-        }
-        console.log('No recipe found'); // Debug log
-        return null;
-    };
 
     const scrollToBottom = () => {
         messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
@@ -163,69 +137,57 @@ const App = () => {
     }
 
     const WelcomeScreen = () => (
-        <div className="flex flex-col items-center justify-center h-full text-center text-gray-500">
-            <Bot size={48} className="mb-4 text-gray-400" />
-            <h1 className="text-2xl font-semibold text-gray-700">Korean Food Cooking Assistant</h1>
-            <p className="mt-2">Ask me anything about the provided Korean recipes!</p>
-             <div className="mt-8 grid grid-cols-1 md:grid-cols-2 gap-2 w-full max-w-lg">
-                <button onClick={() => handleSuggestionClick("How do I make Kimchi Jjigae?")} className="bg-white border border-gray-200 rounded-lg p-3 text-left hover:bg-gray-50 transition-colors">
-                    <p className="font-semibold text-sm text-gray-700">How do I make Kimchi Jjigae?</p>
+        <div className="welcome-screen">
+            <div className="welcome-icon">
+                <ChefHat size={40} color="white" />
+            </div>
+            <h1>Korean Food Cooking Assistant</h1>
+            <p>Ask me anything about Korean recipes!</p>
+            <div className="suggestions-grid">
+                <button onClick={() => handleSuggestionClick("How do I make Kimchi Jjigae?")} className="suggestion-card">
+                    <p>How do I make Kimchi Jjigae?</p>
                 </button>
-                 <button onClick={() => handleSuggestionClick("What are the ingredients for Bulgogi?")} className="bg-white border border-gray-200 rounded-lg p-3 text-left hover:bg-gray-50 transition-colors">
-                    <p className="font-semibold text-sm text-gray-700">What are the ingredients for Bulgogi?</p>
+                <button onClick={() => handleSuggestionClick("What are the ingredients for Bulgogi?")} className="suggestion-card">
+                    <p>What are the ingredients for Bulgogi?</p>
                 </button>
-                 <button onClick={() => handleSuggestionClick("Can you give me the instructions for Bibimbap?")} className="bg-white border border-gray-200 rounded-lg p-3 text-left hover:bg-gray-50 transition-colors">
-                    <p className="font-semibold text-sm text-gray-700">Instructions for Bibimbap?</p>
+                <button onClick={() => handleSuggestionClick("Can you give me the instructions for Bibimbap?")} className="suggestion-card">
+                    <p>Instructions for Bibimbap?</p>
                 </button>
-                 <button onClick={() => handleSuggestionClick("What kind of noodles are used in Japchae?")} className="bg-white border border-gray-200 rounded-lg p-3 text-left hover:bg-gray-50 transition-colors">
-                    <p className="font-semibold text-sm text-gray-700">What noodles are in Japchae?</p>
+                <button onClick={() => handleSuggestionClick("What kind of noodles are used in Japchae?")} className="suggestion-card">
+                    <p>What noodles are in Japchae?</p>
                 </button>
             </div>
         </div>
     );
 
     return (
-        <div className="flex flex-col h-screen bg-gray-50 font-sans">
-            <header className="p-4 border-b bg-white">
-                <h1 className="text-xl font-semibold text-gray-800">Korean Food Chatbot</h1>
+        <div className="chat-container">
+            <header className="chat-header">
+                <div className="chat-header-icon">
+                    <ChefHat size={20} />
+                </div>
+                <h1>Korean Food Cooking Assistant</h1>
             </header>
-            <main className="flex-1 overflow-y-auto p-4 md:p-6 space-y-6">
+            <main className="messages-container">
                  {messages.length === 0 ? <WelcomeScreen /> : 
                     messages.map((msg, index) => (
-                        <div key={index} className={`flex items-start gap-4 ${msg.sender === 'user' ? 'justify-end' : ''}`}>
+                        <div key={index} className={`message-wrapper ${msg.sender}`}>
                              {msg.sender === 'bot' && (
-                                <div className={`flex-shrink-0 w-8 h-8 rounded-full flex items-center justify-center ${msg.isError ? 'bg-red-100 text-red-600' : 'bg-gray-200 text-gray-600'}`}>
+                                <div className={`message-avatar bot ${msg.isError ? 'error' : ''}`}>
                                     <Bot size={20} />
                                 </div>
                             )}
-                            <div className={`max-w-xl p-3 rounded-2xl shadow-sm ${msg.sender === 'user' ? 'bg-blue-500 text-white rounded-br-none' : (msg.isError ? 'bg-red-50 text-red-800 border border-red-200 rounded-bl-none' : 'bg-white text-gray-800 border border-gray-200 rounded-bl-none')}`}>
-                                <div className="prose prose-sm max-w-none">
-                                    {msg.text ? <SimpleMarkdown text={msg.text} /> : <div className="flex items-center justify-center p-1"><Loader2 className="animate-spin" size={20} /></div>}
-                                </div>
-                                {/* Show rating component for bot messages that mention recipes */}
-                                {msg.sender === 'bot' && msg.text && !msg.isError && (
-                                    (() => {
-                                        const recipeName = extractRecipeName(msg.text);
-                                        console.log('Checking for recipe in message:', msg.text.substring(0, 100) + '...');
-                                        console.log('Extracted recipe name:', recipeName);
-                                        
-                                        // For testing: always show rating component for bot messages
-                                        const testRecipeName = recipeName || 'Bulgogi';
-                                        console.log('Using recipe name:', testRecipeName);
-                                        
-                                        return (
-                                            <RecipeRating 
-                                                recipeName={testRecipeName}
-                                                onRatingUpdate={(data) => {
-                                                    console.log('Rating updated:', data);
-                                                }}
-                                            />
-                                        );
-                                    })()
+                            <div className={`message-bubble ${msg.sender} ${msg.isError ? 'error' : ''}`}>
+                                {msg.text ? <SimpleMarkdown text={msg.text} /> : (
+                                    <div className="loading-dots">
+                                        <div className="loading-dot"></div>
+                                        <div className="loading-dot"></div>
+                                        <div className="loading-dot"></div>
+                                    </div>
                                 )}
                             </div>
                             {msg.sender === 'user' && (
-                                 <div className="flex-shrink-0 w-8 h-8 rounded-full bg-gray-700 flex items-center justify-center text-white">
+                                 <div className="message-avatar user">
                                     <User size={20} />
                                 </div>
                             )}
@@ -234,22 +196,22 @@ const App = () => {
                 }
                 <div ref={messagesEndRef} />
             </main>
-            <footer className="p-4 bg-white border-t">
-                <div className="relative max-w-2xl mx-auto">
+            <footer className="input-container">
+                <div className="input-wrapper">
                     <textarea
                         ref={inputRef}
                         value={input}
                         onChange={(e) => setInput(e.target.value)}
                         onKeyPress={handleKeyPress}
                         placeholder="Ask about a recipe..."
-                        className="w-full p-3 pr-20 border border-gray-300 rounded-xl resize-none focus:ring-2 focus:ring-blue-500 focus:outline-none transition-shadow"
+                        className="message-input"
                         rows={1}
                         disabled={isLoading}
                     />
                     <button
                         onClick={handleSend}
                         disabled={isLoading || !input.trim()}
-                        className="absolute right-3 top-1/2 -translate-y-1/2 p-2 rounded-full bg-blue-500 text-white hover:bg-blue-600 disabled:bg-gray-300 disabled:cursor-not-allowed transition-colors"
+                        className="send-button"
                     >
                         {isLoading ? <Loader2 className="animate-spin" size={20} /> : <Send size={20} />}
                     </button>
